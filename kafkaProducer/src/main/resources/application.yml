@@ -1,0 +1,5 @@
+spring:
+  profiles:
+    active: dev  # Change to prod when deploying
+  kafka:
+    client-id: my-local-kafka-app
