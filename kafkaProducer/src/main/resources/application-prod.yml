@@ -3,7 +3,7 @@ spring:
   application:
     name: kafkaProducer
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: 172.26.2.109:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
