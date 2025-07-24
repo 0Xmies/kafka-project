@@ -9,5 +9,9 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        batch.size: 32768
+        compression.type: snappy
+        linger.ms: 20
 server:
   port: 8081

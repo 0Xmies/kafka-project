@@ -1,6 +1,7 @@
 package com.example.kafkaProducer.service;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,5 +29,12 @@ public class WikimediaKafkaProducer {
                 }, error -> {
                 logger.error("Error in event stream: {}", error.getMessage());
         });
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        if (subscription != null && !subscription.isDisposed()) {
+            subscription.dispose();
+        }
     }
 }
