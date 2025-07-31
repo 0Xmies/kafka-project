@@ -1,9 +1,13 @@
 package com.example.kafkaConsumer.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.opensearch.action.bulk.BulkRequest;
+import org.opensearch.action.bulk.BulkResponse;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.index.IndexResponse;
 import org.opensearch.client.RequestOptions;
@@ -12,9 +16,11 @@ import org.opensearch.client.indices.CreateIndexRequest;
 import org.opensearch.client.indices.GetIndexRequest;
 import org.opensearch.common.xcontent.XContentType;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -29,25 +35,87 @@ public class KafkaToOpenSearchService {
         this.objectMapper = objectMapper;
     }
 
+//    @KafkaListener(topics="wikimedia-recent-changes", groupId = "openSearch-consumer-group")
+//    public void consume(ConsumerRecord<String, String> record, Acknowledgment ack) {
+//        if (!indexExists("wikimedia")) {
+//            this.createIndex("wikimedia");
+//        }
+//
+//        log.info("Received '{}'", record.value());
+//
+//        BulkRequest bulkRequest = new BulkRequest();
+//
+//        // either make or use unique id
+//        // String id = record.topic() + "_" + record.partition() + "_" + record.offset();
+//        String id = getIdFromMessage(record.value());
+//
+//
+//        try {
+//            Map<String, Object> dataMap = objectMapper.readValue(record.value(), new TypeReference<>() {
+//            });
+//
+//            IndexRequest request = new IndexRequest("wikimedia")
+//                    .source(dataMap, XContentType.JSON)
+//                    .id(id);
+//
+//            IndexResponse response = openSearchClient.index(request, RequestOptions.DEFAULT);
+//            log.info("Indexed with ID: '{}'", response.getId());
+//            ack.acknowledge();
+//        } catch (Exception e) {
+//            log.error("Error occurred while consuming message '{}'", record.value(), e);
+//        }
+//    }
+
     @KafkaListener(topics="wikimedia-recent-changes", groupId = "openSearch-consumer-group")
-    public void consume(String message) {
+    public void consumeBatch(List<ConsumerRecord<String, String>> records, Acknowledgment ack) {
         if (!indexExists("wikimedia")) {
             this.createIndex("wikimedia");
         }
+        log.info("Received Batch with size: '{}'", records.size());
 
-        log.info("Received '{}'", message);
+        BulkRequest bulkRequest = new BulkRequest();
+
+        for (ConsumerRecord<String, String> record : records) {
+            try {
+                Map<String, Object> dataMap = objectMapper.readValue(record.value(), new TypeReference<>() {
+                });
+
+                String id = getIdFromMessage(record.value());
+                IndexRequest request = new IndexRequest("wikimedia")
+                        .source(dataMap, XContentType.JSON)
+                        .id(id);
+
+                bulkRequest.add(request);
+            } catch (Exception e) {
+                log.error("Error occurred while consuming message '{}'", record.value(), e);
+            }
+        }
 
         try {
-            Map<String, Object> dataMap = objectMapper.readValue(message, new TypeReference<Map<String, Object>>() {
-            });
-
-            IndexRequest request = new IndexRequest("wikimedia").source(dataMap, XContentType.JSON);
-
-            IndexResponse response = openSearchClient.index(request, RequestOptions.DEFAULT);
-            log.info("Indexed with ID: '{}'", response.getId());
+            if (bulkRequest.numberOfActions() > 0) {
+                BulkResponse bulkResponse = openSearchClient.bulk(bulkRequest, RequestOptions.DEFAULT);
+                if (bulkResponse.hasFailures()) {
+                    log.error("Bulk indexing had failures: '{}'" , bulkResponse.buildFailureMessage());
+                } else {
+                    ack.acknowledge();
+                }
+            }
         } catch (Exception e) {
-            log.error("Error occurred while consuming message '{}'", message, e);
+            log.error("Exception during bulk processing.", e);
         }
+    }
+
+    private String getIdFromMessage(String json) throws RuntimeException {
+        String id;
+
+        try {
+            id = objectMapper.readTree(json).get("meta").get("id").toPrettyString();
+        } catch (JsonProcessingException e) {
+            log.error("Error occurred while parsing json", e);
+            throw new RuntimeException(e);
+        }
+
+        return id;
     }
 
     @PostConstruct

@@ -7,3 +7,6 @@ spring:
         value-deserializer:
           properties:
             auto.offset.reset: earliest
+    listener:
+      ack-mode: manual
+      type: batch
