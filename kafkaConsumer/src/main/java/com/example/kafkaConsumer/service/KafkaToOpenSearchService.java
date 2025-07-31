@@ -20,6 +20,7 @@ import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -140,6 +141,18 @@ public class KafkaToOpenSearchService {
 
     private void createIndex(String indexName) throws RuntimeException {
         CreateIndexRequest createIndexRequest = new CreateIndexRequest(indexName);
+
+        Map<String, Object> logParamsMapping = new HashMap<>();
+        logParamsMapping.put("type", "object");
+        logParamsMapping.put("enabled", false);
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("log_params", logParamsMapping);
+
+        Map<String, Object> mapping = new HashMap<>();
+        mapping.put("properties", properties);
+
+        createIndexRequest.mapping(mapping);
         try {
             openSearchClient.indices().create(createIndexRequest, RequestOptions.DEFAULT);
             log.info("The '{}' index was created", indexName);
