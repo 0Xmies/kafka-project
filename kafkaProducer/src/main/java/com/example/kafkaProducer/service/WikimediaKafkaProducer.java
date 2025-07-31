@@ -2,15 +2,14 @@ package com.example.kafkaProducer.service;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.Disposable;
 
+@Slf4j
 @Service
 public class WikimediaKafkaProducer {
 
-    private static Logger logger = LoggerFactory.getLogger(WikimediaKafkaProducer.class);
     private final KafkaProducerService producerService;
     private final WikimediaEventService eventService;
 
@@ -27,7 +26,7 @@ public class WikimediaKafkaProducer {
                 .subscribe(event -> {
                   producerService.sendMessage("wikimedia-recent-changes", event);
                 }, error -> {
-                logger.error("Error in event stream: {}", error.getMessage());
+                log.error("Error in event stream: {}", error.getMessage());
         });
     }
 

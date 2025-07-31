@@ -1,10 +1,12 @@
 package com.example.kafkaProducer.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class KafkaProducerService {
 
@@ -18,9 +20,9 @@ public class KafkaProducerService {
     public void sendMessage(String topic, String message) {
         kafkaTemplate.send(topic, message).whenComplete((result , exception) -> {
             if (exception == null) {
-                logger.info("Message sent successfully: {}", result);
+                log.info("Message sent successfully: {}", result);
             } else {
-                logger.error("Failed to send message: {}", exception.getMessage());
+                log.error("Failed to send message: {}", exception.getMessage());
             }
         });
     }

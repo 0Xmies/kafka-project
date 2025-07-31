@@ -1,0 +1,9 @@
+spring:
+  kafka:
+    bootstrap-servers: 172.26.2.109:9092
+    consumer:
+      group-id:
+        key-deserializer:
+        value-deserializer:
+          properties:
+            auto.offset.reset: earliest
